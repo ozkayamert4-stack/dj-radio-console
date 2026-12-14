@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DECK // Auto-DJ & Online Radio Console</title>
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --panel: #141820;
+      --panel-2: #1b212c;
+      --border: #283040;
+      --text: #eef2f7;
+      --muted: #8b96ab;
+      --accent-a: #00e5ff;
+      --accent-b: #ff5e3a;
+      --ok: #2ee59d;
+      --warn: #ffb020;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top, #151b26 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .app {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-size: 15px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, .file-label, select, input[type="text"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+
+    button, .file-label, select {
+      cursor: pointer;
+    }
+
+    button, .file-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:hover, .file-label:hover, select:hover {
+      border-color: var(--accent-a);
+    }
+
+    button.active {
+      background: rgba(46, 229, 157, 0.16);
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+
+    button.btn-primary {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: var(--accent-a);
+      color: var(--accent-a);
+    }
+
+    input[type="file"] { display: none; }
+
+    .console-grid {
+      display: grid;
+      grid-template-columns: 1fr 280px 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1020px) {
+      .console-grid { grid-template-columns: 1fr; }
+    }
+
+    .deck {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 13px;
+    }
+
+    .deck-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tag-a { color: var(--accent-a); font-weight: 800; }
+    .tag-b { color: var(--accent-b); font-weight: 800; }
+
+    .track-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: var(--panel-2);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .platter-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    .platter {
+      width: 144px;
+      height: 144px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at center, #141820 0 22%, #080a0d 23% 68%, #1d2330 69% 71%, #080a0d 72% 100%);
+      border: 2px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .platter::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 52px;
+      top: 10px;
+      border-radius: 4px;
+      background: var(--accent-a);
+    }
+
+    .deck-b .platter::after { background: var(--accent-b); }
+
+    .spinning { animation: spin 3s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    canvas.wave {
+      width: 100%;
+      height: 60px;
+      background: var(--panel-2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .slider-group {
+      display: grid;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-a);
+      cursor: pointer;
+    }
+
+    .deck-b input[type="range"] { accent-color: var(--accent-b); }
+
+    .mixer {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .mixer-title {
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .eq-box, .crossfader-box {
+      display: grid;
+      gap: 10px;
+      background: var(--panel-2);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .cf-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      align-content: start;
+      gap: 12px;
+    }
+
+    .search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .search-bar input[type="text"] {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    .list-container {
+      display: grid;
+      gap: 6px;
+      max-height: 270px;
+      overflow-y: auto;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .list-item .meta {
+      overflow: hidden;
+      display: grid;
+      gap: 2px;
+    }
+
+    .list-item .name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+
+    .list-item .sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .item-actions button { padding: 5px 8px; font-size: 11px; }
+
+    .status-bar {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--accent-a);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="dot"></span>
+        <span>AUTO-DJ &amp; ONLINE RADIO CONSOLE</span>
+      </div>
+      <div class="top-controls">
+        <select id="genreSelect" title="Audius Müzik Türü">
+          <option value="Electronic">Electronic</option>
+          <option value="Lo-Fi">Lo-Fi</option>
+          <option value="House">House</option>
+          <option value="Hip-Hop/Rap">Hip-Hop / Rap</option>
+          <option value="Rock">Rock</option>
+          <option value="Pop">Pop</option>
+          <option value="Ambient">Ambient</option>
+        </select>
+        <button id="fetchAudiusBtn" class="btn-primary" type="button">Audius'tan Şarkı Çek</button>
+        <label class="file-label">
+          + Yerel MP3/WAV
+          <input id="fileInput" type="file" accept="audio/*" multiple />
+        </label>
+        <button id="autoDjBtn" type="button">AUTO-DJ: KAPALI</button>
+        <button id="triggerMixBtn" type="button">Şimdi Crossfade Geç</button>
+      </div>
+    </header>
+
+    <section class="console-grid">
+      <!-- DECK A -->
+      <div class="deck deck-a">
+        <div class="deck-header">
+          <span class="tag-a">DECK A</span>
+          <span id="timeA" class="sub" style="color:var(--muted);font-size:12px;">00:00 / 00:00</span>
+        </div>
+        <div id="titleA" class="track-title">Parça yüklenmedi</div>
+        <div class="platter-wrap">
+          <div id="platterA" class="platter"></div>
+        </div>
+        <canvas id="waveA" class="wave"></canvas>
+        <div class="controls-row">
+          <button id="playA" type="button">Play / Pause</button>
+          <button id="cueA" type="button">CUE (Başa)</button>
+          <button id="syncNextA" type="button">Kuyruktan Al</button>
+        </div>
+        <div class="slider-group">
+          <label><span>Hız / Pitch</span><span id="rateValA">1.00x</span></label>
+          <input id="rateA" type="range" min="0.80" max="1.25" step="0.01" value="1.00" />
+        </div>
+        <div class="slider-group">
+          <label><span>Deck A Ses</span><span id="volValA">85%</span></label>
+          <input id="volA" type="range" min="0" max="1" step="0.01" value="0.85" />
+        </div>
+      </div>
+
+      <!-- MIXER -->
+      <div class="mixer">
+        <div class="mixer-title">MASTER MIXER</div>
+
+        <div class="eq-box">
+          <div class="slider-group">
+            <label><span>BASS (Low)</span><span id="lowVal">0 dB</span></label>
+            <input id="lowEq" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+          <div class="slider-group">
+            <label><span>MID</span><span id="midVal">0 dB</span></label>
+            <input id="midEq" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+          <div class="slider-group">
+            <label><span>TREBLE (High)</span><span id="highVal">0 dB</span></label>
+            <input id="highEq" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+        </div>
+
+        <div class="crossfader-box">
+          <div class="cf-labels">
+            <span class="tag-a">A</span>
+            <span>CROSSFADER</span>
+            <span class="tag-b">B</span>
+          </div>
+          <input id="crossfader" type="range" min="0" max="1" step="0.01" value="0" />
+          <div class="slider-group">
+            <label><span>Crossfade Süresi</span><span id="xfadeSecVal">4 sn</span></label>
+            <input id="xfadeSec" type="range" min="1" max="10" step="1" value="4" />
+          </div>
+        </div>
+
+        <div class="status-bar">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="autoRefillCheck" type="checkbox" checked />
+            <span>Kuyruk azalınca otomatik yeni şarkı çek</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- DECK B -->
+      <div class="deck deck-b">
+        <div class="deck-header">
+          <span class="tag-b">DECK B</span>
+          <span id="timeB" class="sub" style="color:var(--muted);font-size:12px;">00:00 / 00:00</span>
+        </div>
+        <div id="titleB" class="track-title">Parça yüklenmedi</div>
+        <div class="platter-wrap">
+          <div id="platterB" class="platter"></div>
+        </div>
+        <canvas id="waveB" class="wave"></canvas>
+        <div class="controls-row">
+          <button id="playB" type="button">Play / Pause</button>
+          <button id="cueB" type="button">CUE (Başa)</button>
+          <button id="syncNextB" type="button">Kuyruktan Al</button>
+        </div>
+        <div class="slider-group">
+          <label><span>Hız / Pitch</span><span id="rateValB">1.00x</span></label>
+          <input id="rateB" type="range" min="0.80" max="1.25" step="0.01" value="1.00" />
+        </div>
+        <div class="slider-group">
+          <label><span>Deck B Ses</span><span id="volValB">85%</span></label>
+          <input id="volB" type="range" min="0" max="1" step="0.01" value="0.85" />
+        </div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <!-- ÇALMA KUYRUĞU -->
+      <div class="panel-box">
+        <div class="deck-header">
+          <strong>Auto-DJ Çalma Kuyruğu</strong>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="queueCount" class="badge">0 parça</span>
+            <button id="clearQueueBtn" type="button" style="padding:4px 8px;font-size:11px;">Temizle</button>
+          </div>
+        </div>
+        <div id="statusMsg" style="font-size:12px;color:var(--muted);">
+          Başlamak için üstten "Audius'tan Şarkı Çek" butonuna basın veya yerel dosya ekleyin.
+        </div>
+        <div id="queueList" class="list-container"></div>
+      </div>
+
+      <!-- CANLI RADYO İSTASYONLARI (RADIO BROWSER API) -->
+      <div class="panel-box">
+        <div class="deck-header">
+          <strong>Canlı Radyo İstasyonları</strong>
+          <span class="badge">Radio Browser API</span>
+        </div>
+        <div class="search-bar">
+          <select id="radioCountry">
+            <option value="TR">Türkiye (TR)</option>
+            <option value="US">ABD (US)</option>
+            <option value="GB">İngiltere (UK)</option>
+            <option value="DE">Almanya (DE)</option>
+            <option value="">Tümü</option>
+          </select>
+          <input id="radioQuery" type="text" placeholder="Radyo ara (ör. Rock, Jazz, Power...)" />
+          <button id="searchRadioBtn" type="button">Ara</button>
+        </div>
+        <div id="radioList" class="list-container"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let ctx = null;
+    let masterLow, masterMid, masterHigh;
+    let autoDjEnabled = false;
+    let isMixing = false;
+    let isFetchingAudius = false;
+    let queue = [];
+    let radioStations = [];
+
+    const AUDIUS_ENDPOINTS = [
+      "https://discoveryprovider.audius.co",
+      "https://discoveryprovider2.audius.co",
+      "https://discoveryprovider3.audius.co"
+    ];
+
+    const RADIO_ENDPOINTS = [
+      "https://de1.api.radio-browser.info",
+      "https://nl1.api.radio-browser.info",
+      "https://at1.api.radio-browser.info"
+    ];
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
+    function initAudio() {
+      if (ctx) return;
+      ctx = new AudioCtx();
+
+      masterLow = ctx.createBiquadFilter();
+      masterLow.type = "lowshelf";
+      masterLow.frequency.value = 180;
+
+      masterMid = ctx.createBiquadFilter();
+      masterMid.type = "peaking";
+      masterMid.frequency.value = 1000;
+      masterMid.Q.value = 1.0;
+
+      masterHigh = ctx.createBiquadFilter();
+      masterHigh.type = "highshelf";
+      masterHigh.frequency.value = 4200;
+
+      masterLow.connect(masterMid);
+      masterMid.connect(masterHigh);
+      masterHigh.connect(ctx.destination);
+
+      decks.A.connectChain();
+      decks.B.connectChain();
+      applyMixer();
+    }
+
+    class Deck {
+      constructor(id, canvasId, platterId, titleId, timeId) {
+        this.id = id;
+        this.audio = new Audio();
+        this.audio.crossOrigin = "anonymous";
+        this.audio.preload = "auto";
+        this.canvas = document.getElementById(canvasId);
+        this.pCtx = this.canvas.getContext("2d");
+        this.platter = document.getElementById(platterId);
+        this.titleEl = document.getElementById(titleId);
+        this.timeEl = document.getElementById(timeId);
+        this.sourceNode = null;
+        this.gainNode = null;
+        this.analyser = null;
+        this.userVol = 0.85;
+        this.xfadeGain = id === "A" ? 1 : 0;
+        this.isLiveStream = false;
+
+        // Hata olursa ve Auto-DJ açıksa sıradakine atla
+        this.audio.addEventListener("error", () => {
+          setStatus(`Deck ${this.id}: Akış yüklenemedi, sıradaki parçaya geçiliyor...`);
+          if (autoDjEnabled && queue.length > 0 && !isMixing) {
+            triggerAutoCrossfade();
+          }
+        });
+      }
+
+      connectChain() {
+        if (!ctx || this.sourceNode) return;
+        this.sourceNode = ctx.createMediaElementSource(this.audio);
+        this.gainNode = ctx.createGain();
+        this.analyser = ctx.createAnalyser();
+        this.analyser.fftSize = 128;
+
+        this.sourceNode.connect(this.gainNode);
+        this.gainNode.connect(this.analyser);
+        this.gainNode.connect(masterLow);
+        this.updateGain();
+      }
+
+      updateGain() {
+        if (!this.gainNode || !ctx) return;
+        this.gainNode.gain.setTargetAtTime(this.userVol * this.xfadeGain, ctx.currentTime, 0.03);
+      }
+
+      loadTrack(name, url, autoPlay = false, isLive = false) {
+        initAudio();
+        if (ctx.state === "suspended") ctx.resume();
+        this.isLiveStream = isLive;
+        this.titleEl.textContent = name;
+        this.audio.src = url;
+        this.audio.load();
+        if (autoPlay) {
+          this.audio.play().catch(() => {
+            setStatus("Tarayıcı otomatik oynatmayı engelledi; Play butonuna bir kez dokunun.");
+          });
+        }
+      }
+
+      togglePlay() {
+        initAudio();
+        if (ctx.state === "suspended") ctx.resume();
+        if (!this.audio.src) return;
+        if (this.audio.paused) {
+          this.audio.play().catch(() => {});
+        } else {
+          this.audio.pause();
+        }
+      }
+
+      cue() {
+        this.audio.pause();
+        if (!this.isLiveStream && isFinite(this.audio.duration)) {
+          this.audio.currentTime = 0;
+        }
+      }
+
+      syncVisuals() {
+        const playing = !this.audio.paused && !this.audio.ended;
+        this.platter.classList.toggle("spinning", playing);
+
+        if (this.isLiveStream) {
+          this.timeEl.textContent = playing ? "CANLI YAYIN" : "DURAKLATILDI";
+        } else {
+          const cur = formatTime(this.audio.currentTime || 0);
+          const dur = formatTime(this.audio.duration || 0);
+          this.timeEl.textContent = `${cur} / ${dur}`;
+        }
+
+        const w = (this.canvas.width = this.canvas.clientWidth);
+        const h = (this.canvas.height = this.canvas.clientHeight);
+        this.pCtx.clearRect(0, 0, w, h);
+
+        if (!this.analyser) return;
+        const data = new Uint8Array(this.analyser.frequencyBinCount);
+        this.analyser.getByteFrequencyData(data);
+        const barW = w / data.length;
+        const color = this.id === "A" ? "#00e5ff" : "#ff5e3a";
+
+        for (let i = 0; i < data.length; i++) {
+          const val = (data[i] / 255) * h;
+          this.pCtx.fillStyle = color;
+          this.pCtx.fillRect(i * barW, h - val, Math.max(1, barW - 2), val);
+        }
+      }
+    }
+
+    const decks = {
+      A: new Deck("A", "waveA", "platterA", "titleA", "timeA"),
+      B: new Deck("B", "waveB", "platterB", "titleB", "timeB"),
+    };
+
+    function formatTime(sec) {
+      if (!isFinite(sec)) return "00:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    const cfInput = document.getElementById("crossfader");
+    function applyCrossfader(pos) {
+      cfInput.value = pos;
+      decks.A.xfadeGain = Math.cos(pos * 0.5 * Math.PI);
+      decks.B.xfadeGain = Math.cos((1 - pos) * 0.5 * Math.PI);
+      decks.A.updateGain();
+      decks.B.updateGain();
+    }
+
+    function applyMixer() {
+      if (!ctx) return;
+      masterLow.gain.value = parseFloat(document.getElementById("lowEq").value);
+      masterMid.gain.value = parseFloat(document.getElementById("midEq").value);
+      masterHigh.gain.value = parseFloat(document.getElementById("highEq").value);
+      document.getElementById("lowVal").textContent = `${masterLow.gain.value} dB`;
+      document.getElementById("midVal").textContent = `${masterMid.gain.value} dB`;
+      document.getElementById("highVal").textContent = `${masterHigh.gain.value} dB`;
+    }
+
+    function renderQueue() {
+      const list = document.getElementById("queueList");
+      document.getElementById("queueCount").textContent = `${queue.length} parça`;
+      list.innerHTML = "";
+      queue.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        row.innerHTML = `
+          <div class="meta">
+            <span class="name">${idx + 1}. ${escapeHtml(item.name)}</span>
+            <span class="sub">${escapeHtml(item.source || "Yerel")}</span>
+          </div>
+          <div class="item-actions">
+            <button type="button" onclick="loadToDeck('A', ${idx})">Deck A</button>
+            <button type="button" onclick="loadToDeck('B', ${idx})">Deck B</button>
+            <button type="button" onclick="removeTrack(${idx})">Sil</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    window.loadToDeck = function (deckId, idx) {
+      const track = queue[idx];
+      if (!track) return;
+      decks[deckId].loadTrack(track.name, track.url, true, !!track.isLive);
+      applyCrossfader(deckId === "A" ? 0 : 1);
+    };
+
+    window.removeTrack = function (idx) {
+      queue.splice(idx, 1);
+      renderQueue();
+    };
+
+    function getActiveDeckId() {
+      const pos = parseFloat(cfInput.value);
+      if (pos <= 0.45 && !decks.A.audio.paused) return "A";
+      if (pos >= 0.55 && !decks.B.audio.paused) return "B";
+      if (!decks.A.audio.paused) return "A";
+      if (!decks.B.audio.paused) return "B";
+      return null;
+    }
+
+    function triggerAutoCrossfade() {
+      if (isMixing || queue.length === 0) return;
+      const activeId = getActiveDeckId() || "A";
+      const nextId = activeId === "A" ? "B" : "A";
+      const nextTrack = queue.shift();
+      renderQueue();
+
+      decks[nextId].loadTrack(nextTrack.name, nextTrack.url, true, !!nextTrack.isLive);
+      isMixing = true;
+
+      const durationMs = parseInt(document.getElementById("xfadeSec").value, 10) * 1000;
+      const startPos = parseFloat(cfInput.value);
+      const targetPos = nextId === "B" ? 1 : 0;
+      const startTime = performance.now();
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const val = startPos + (targetPos - startPos) * t;
+        applyCrossfader(val);
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          decks[activeId].audio.pause();
+          isMixing = false;
+        }
+      }
+      requestAnimationFrame(step);
+
+      // Kuyruk 2 parçanın altına düştüyse otomatik yeni şarkı çek
+      if (document.getElementById("autoRefillCheck").checked && queue.length <= 2) {
+        fetchAudiusTracks(true);
+      }
+    }
+
+    // --- AUDIUS API ENTEGRASYONU ---
+    async function fetchAudiusTracks(silent = false) {
+      if (isFetchingAudius) return;
+      isFetchingAudius = true;
+      const btn = document.getElementById("fetchAudiusBtn");
+      const genre = encodeURIComponent(document.getElementById("genreSelect").value);
+      btn.textContent = "Çekiliyor...";
+
+      let loaded = false;
+      for (const base of AUDIUS_ENDPOINTS) {
+        try {
+          const url = `${base}/v1/tracks/trending?genre=${genre}&limit=15&app_name=AutoDJRadioConsole`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (!json.data || json.data.length === 0) continue;
+
+          // Listeyi karıştır ki her seferinde farklı sıralama gelsin
+          const shuffled = [...json.data].sort(() => Math.random() - 0.5);
+          shuffled.forEach((track) => {
+            queue.push({
+              name: `${track.user.name} - ${track.title}`,
+              url: `${base}/v1/tracks/${track.id}/stream?app_name=AutoDJRadioConsole`,
+              source: `Audius • ${track.genre || "Müzik"}`,
+              isLive: false,
+            });
+          });
+
+          renderQueue();
+          setStatus(`Audius üzerinden ${shuffled.length} parça kuyruğa eklendi.`);
+          loaded = true;
+
+          // İlk kez yükleniyorsa Deck A'da başlat ve Auto-DJ'yi aç
+          if (!decks.A.audio.src && !decks.B.audio.src && queue.length > 0) {
+            const first = queue.shift();
+            renderQueue();
+            decks.A.loadTrack(first.name, first.url, true, false);
+            applyCrossfader(0);
+            if (!autoDjEnabled) toggleAutoDj(true);
+          }
+          break;
+        } catch (_) {
+          // Sonraki sunucuyu dene
+        }
+      }
+
+      if (!loaded && !silent) {
+        setStatus("Audius sunucularına şu an ulaşılamadı. Tekrar deneyin veya yerel dosya ekleyin.");
+      }
+
+      btn.textContent = "Audius'tan Şarkı Çek";
+      isFetchingAudius = false;
+    }
+
+    // --- RADIO BROWSER API ENTEGRASYONU ---
+    async function searchRadioStations() {
+      const country = document.getElementById("radioCountry").value;
+      const query = document.getElementById("radioQuery").value.trim();
+      const radioList = document.getElementById("radioList");
+      radioList.innerHTML = `<div class="list-item"><span class="sub">Radyo istasyonları aranıyor...</span></div>`;
+
+      const params = new URLSearchParams({
+        limit: "20",
+        order: "clickcount",
+        reverse: "true",
+        hidebroken: "true",
+      });
+      if (country) params.set("countrycode", country);
+      if (query) params.set("name", query);
+
+      let loaded = false;
+      for (const base of RADIO_ENDPOINTS) {
+        try {
+          const res = await fetch(`${base}/json/stations/search?${params.toString()}`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          radioStations = data.filter((s) => s.url_resolved);
+          renderRadios();
+          loaded = true;
+          break;
+        } catch (_) {
+          // Sonraki sunucuyu dene
+        }
+      }
+
+      if (!loaded) {
+        radioList.innerHTML = `<div class="list-item"><span class="sub">Radyo listesi alınamadı.</span></div>`;
+      }
+    }
+
+    function renderRadios() {
+      const radioList = document.getElementById("radioList");
+      radioList.innerHTML = "";
+      if (radioStations.length === 0) {
+        radioList.innerHTML = `<div class="list-item"><span class="sub">Eşleşen istasyon bulunamadı.</span></div>`;
+        return;
+      }
+
+      radioStations.forEach((st, idx) => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        row.innerHTML = `
+          <div class="meta">
+            <span class="name">${escapeHtml(st.name.trim())}</span>
+            <span class="sub">${escapeHtml(st.countrycode || "")} • ${escapeHtml(st.codec || "STREAM")} ${st.bitrate ? st.bitrate + "kbps" : ""}</span>
+          </div>
+          <div class="item-actions">
+            <button type="button" onclick="playRadio('A', ${idx})">Deck A</button>
+            <button type="button" onclick="playRadio('B', ${idx})">Deck B</button>
+          </div>
+        `;
+        radioList.appendChild(row);
+      });
+    }
+
+    window.playRadio = function (deckId, idx) {
+      const st = radioStations[idx];
+      if (!st) return;
+      decks[deckId].loadTrack(`[CANLI] ${st.name.trim()}`, st.url_resolved, true, true);
+      applyCrossfader(deckId === "A" ? 0 : 1);
+      setStatus(`Deck ${deckId}: ${st.name.trim()} canlı yayını başlatıldı.`);
+    };
+
+    function toggleAutoDj(forceState) {
+      initAudio();
+      autoDjEnabled = typeof forceState === "boolean" ? forceState : !autoDjEnabled;
+      const btn = document.getElementById("autoDjBtn");
+      btn.classList.toggle("active", autoDjEnabled);
+      btn.textContent = autoDjEnabled ? "AUTO-DJ: AÇIK" : "AUTO-DJ: KAPALI";
+    }
+
+    // Event Dinleyicileri
+    document.getElementById("fetchAudiusBtn").addEventListener("click", () => fetchAudiusTracks(false));
+    document.getElementById("searchRadioBtn").addEventListener("click", searchRadioStations);
+    document.getElementById("radioQuery").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") searchRadioStations();
+    });
+    document.getElementById("radioCountry").addEventListener("change", searchRadioStations);
+
+    document.getElementById("clearQueueBtn").addEventListener("click", () => {
+      queue = [];
+      renderQueue();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      for (const file of e.target.files) {
+        queue.push({
+          name: file.name,
+          url: URL.createObjectURL(file),
+          source: "Yerel Dosya",
+          isLive: false,
+        });
+      }
+      renderQueue();
+      if (!decks.A.audio.src && !decks.B.audio.src && queue.length > 0) {
+        const first = queue.shift();
+        renderQueue();
+        decks.A.loadTrack(first.name, first.url, false, false);
+        applyCrossfader(0);
+      }
+    });
+
+    document.getElementById("autoDjBtn").addEventListener("click", () => toggleAutoDj());
+    document.getElementById("triggerMixBtn").addEventListener("click", triggerAutoCrossfade);
+
+    document.getElementById("playA").addEventListener("click", () => decks.A.togglePlay());
+    document.getElementById("cueA").addEventListener("click", () => decks.A.cue());
+    document.getElementById("syncNextA").addEventListener("click", () => {
+      if (queue.length > 0) {
+        const t = queue.shift();
+        renderQueue();
+        decks.A.loadTrack(t.name, t.url, true, !!t.isLive);
+      }
+    });
+
+    document.getElementById("playB").addEventListener("click", () => decks.B.togglePlay());
+    document.getElementById("cueB").addEventListener("click", () => decks.B.cue());
+    document.getElementById("syncNextB").addEventListener("click", () => {
+      if (queue.length > 0) {
+        const t = queue.shift();
+        renderQueue();
+        decks.B.loadTrack(t.name, t.url, true, !!t.isLive);
+      }
+    });
+
+    document.getElementById("rateA").addEventListener("input", (e) => {
+      decks.A.audio.playbackRate = parseFloat(e.target.value);
+      document.getElementById("rateValA").textContent = `${Number(e.target.value).toFixed(2)}x`;
+    });
+
+    document.getElementById("rateB").addEventListener("input", (e) => {
+      decks.B.audio.playbackRate = parseFloat(e.target.value);
+      document.getElementById("rateValB").textContent = `${Number(e.target.value).toFixed(2)}x`;
+    });
+
+    document.getElementById("volA").addEventListener("input", (e) => {
+      decks.A.userVol = parseFloat(e.target.value);
+      decks.A.updateGain();
+      document.getElementById("volValA").textContent = `${Math.round(decks.A.userVol * 100)}%`;
+    });
+
+    document.getElementById("volB").addEventListener("input", (e) => {
+      decks.B.userVol = parseFloat(e.target.value);
+      decks.B.updateGain();
+      document.getElementById("volValB").textContent = `${Math.round(decks.B.userVol * 100)}%`;
+    });
+
+    cfInput.addEventListener("input", (e) => applyCrossfader(parseFloat(e.target.value)));
+    document.getElementById("xfadeSec").addEventListener("input", (e) => {
+      document.getElementById("xfadeSecVal").textContent = `${e.target.value} sn`;
+    });
+
+    ["lowEq", "midEq", "highEq"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", applyMixer);
+    });
+
+    // Sayfa açıldığında Türkiye radyo istasyonlarını hazır getir
+    searchRadioStations();
+
+    // Ana Görsel & Auto-DJ Döngüsü
+    function loop() {
+      decks.A.syncVisuals();
+      decks.B.syncVisuals();
+
+      if (autoDjEnabled && !isMixing && queue.length > 0) {
+        const activeId = getActiveDeckId();
+        if (activeId && !decks[activeId].isLiveStream) {
+          const a = decks[activeId].audio;
+          const xfadeLead = parseInt(document.getElementById("xfadeSec").value, 10);
+          if (isFinite(a.duration) && a.duration > 0 && a.duration - a.currentTime <= xfadeLead) {
+            triggerAutoCrossfade();
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
